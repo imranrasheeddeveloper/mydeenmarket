@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type ProductReview = {
   id: string;
@@ -15,8 +15,6 @@ type ProductReview = {
 type ProductReviewsProps = {
   productId: string;
   initialReviews: ProductReview[];
-  canReview: boolean;
-  isLoggedIn: boolean;
 };
 
 function formatDate(iso: string) {
@@ -45,8 +43,10 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-export default function ProductReviews({ productId, initialReviews, canReview, isLoggedIn }: ProductReviewsProps) {
+export default function ProductReviews({ productId, initialReviews }: ProductReviewsProps) {
   const [reviews, setReviews] = useState<ProductReview[]>(initialReviews);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [canReview, setCanReview] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [rating, setRating] = useState(5);
@@ -54,6 +54,22 @@ export default function ProductReviews({ productId, initialReviews, canReview, i
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/products/${productId}/can-review`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { isLoggedIn: boolean; canReview: boolean } | null) => {
+        if (!cancelled && data) {
+          setIsLoggedIn(data.isLoggedIn);
+          setCanReview(data.canReview);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
 
   const averageRating = useMemo(() => {
     if (!reviews.length) return 0;
