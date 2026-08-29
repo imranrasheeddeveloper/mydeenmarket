@@ -1,19 +1,21 @@
 import { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { withBuildFallback } from "@/lib/data";
 
 const BASE_URL = "https://mydeenmarket.com";
-export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [products, categories, collections] = await Promise.all([
-    prisma.product
-      .findMany({
-        select: { slug: true, categorySlug: true, createdAt: true },
-        orderBy: { createdAt: "desc" },
-      })
-      .catch(() => []),
-    prisma.category.findMany({ select: { slug: true } }).catch(() => []),
-    prisma.collection.findMany({ select: { slug: true } }).catch(() => []),
+    withBuildFallback(
+      () =>
+        prisma.product.findMany({
+          select: { slug: true, categorySlug: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        }),
+      []
+    ),
+    withBuildFallback(() => prisma.category.findMany({ select: { slug: true } }), []),
+    withBuildFallback(() => prisma.collection.findMany({ select: { slug: true } }), []),
   ]);
 
   const latestProductDate = products[0]?.createdAt || null;

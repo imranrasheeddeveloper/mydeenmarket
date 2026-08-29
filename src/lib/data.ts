@@ -13,7 +13,7 @@ export { siteConfig, formatPrice } from "./data-types";
 let reviewTableReady = false;
 const skipDbDuringBuild = process.env.SKIP_DB_DURING_BUILD === "1";
 
-async function withBuildFallback<T>(run: () => Promise<T>, fallback: T): Promise<T> {
+export async function withBuildFallback<T>(run: () => Promise<T>, fallback: T): Promise<T> {
   if (!skipDbDuringBuild) {
     return run();
   }
