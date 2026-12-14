@@ -1,15 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
-import { getProducts, getCategories } from "@/lib/data";
+import { getProducts, getProductCards, getCategories } from "@/lib/data";
 import { generatePageMetadata, generateBreadcrumbSchema, generateCollectionItemListSchema } from "@/lib/seo";
 import { searchProducts } from "@/lib/search-utils";
+import type { ProductCardData } from "@/lib/data-types";
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 48;
+
+function parsePage(value?: string): number {
+  return Math.max(1, Number.parseInt(value || "1", 10) || 1);
+}
+
+// Cards run in the browser, so only send them the fields they show.
+function toCard(p: ProductCardData): ProductCardData {
+  return {
+    id: p.id, slug: p.slug, name: p.name, author: p.author, vendor: p.vendor, price: p.price,
+    compareAtPrice: p.compareAtPrice, rating: p.rating, reviewCount: p.reviewCount, category: p.category,
+    categorySlug: p.categorySlug, badge: p.badge, imageUrl: p.imageUrl, gradient: p.gradient, icon: p.icon,
+  };
+}
 
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; filter?: string }>;
+  searchParams: Promise<{ q?: string; filter?: string; page?: string }>;
 }): Promise<Metadata> {
   const params = await searchParams;
   const query = params.q?.trim();
@@ -24,59 +40,32 @@ export async function generateMetadata({
     });
   }
 
+  const page = parsePage(params.page);
+
   return generatePageMetadata({
-    title: "All Collections — Islamic Books & Products",
+    title: `All Collections — Islamic Books & Products${page > 1 ? ` (Page ${page})` : ""}`,
     description:
       "Browse Islamic books, Abaya, Tasbih, Zamzam water, Ihram & more at MyDeenMarket. Free shipping over Rs. 5,000. Cash on delivery across Pakistan.",
-    path: "/collections",
+    path: page > 1 ? `/collections?page=${page}` : "/collections",
   });
 }
 
 export default async function CollectionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; filter?: string }>;
+  searchParams: Promise<{ q?: string; filter?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const query = params.q?.toLowerCase() || "";
   const filter = params.filter || "";
-  const queryTerms = query.split(/\s+/).map((t) => t.trim()).filter(Boolean);
 
-  const [products, categories] = await Promise.all([getProducts(), getCategories()]);
+  // Searching also looks inside descriptions, so only then load full products.
+  const [products, categories] = await Promise.all([
+    query ? getProducts().then((all) => searchProducts(params.q || "", all)) : getProductCards(),
+    getCategories(),
+  ]);
 
-  let filtered = products;
-  if (query) {
-    const matchesAllTerms = (source: string) =>
-      queryTerms.every((term) => source.includes(term));
-
-    filtered = products.filter(
-      (p) => {
-        const searchable = [
-          p.name,
-          p.slug,
-          p.nameUrdu || "",
-          p.author,
-          p.vendor,
-          p.category,
-          p.categorySlug,
-          p.description,
-          p.language,
-          p.isbn || "",
-          p.badge || "",
-          ...(p.features || []),
-        ]
-          .join(" ")
-          .toLowerCase();
-
-        return matchesAllTerms(searchable);
-      }
-    );
-  }
-  // Use improved search with relevance scoring
-  if (query) {
-    filtered = searchProducts(params.q || "", products);
-  }
-  
+  let filtered: ProductCardData[] = products;
   if (filter === "bestseller") {
     filtered = filtered.filter((p) => p.badge === "bestseller");
   } else if (filter === "new") {
@@ -85,13 +74,25 @@ export default async function CollectionsPage({
     filtered = filtered.filter((p) => p.badge === "sale");
   }
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(parsePage(params.page), totalPages);
+  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(toCard);
+  const pageHref = (n: number) => {
+    const search = new URLSearchParams();
+    if (params.q) search.set("q", params.q);
+    if (filter) search.set("filter", filter);
+    if (n > 1) search.set("page", String(n));
+    const qs = search.toString();
+    return qs ? `/collections?${qs}` : "/collections";
+  };
+
   const breadcrumbSchema = generateBreadcrumbSchema([
     { name: "Home", url: "/" },
     { name: "Collections", url: "/collections" },
   ]);
   const itemListSchema = generateCollectionItemListSchema(
     "All Collections",
-    filtered.map((product) => ({
+    visible.map((product) => ({
       name: product.name,
       slug: product.slug,
       price: product.price,
@@ -243,11 +244,28 @@ export default async function CollectionsPage({
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-                {filtered.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                  {visible.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+                {totalPages > 1 && (
+                  <nav className="mt-10 flex items-center justify-between gap-4" aria-label="Pagination">
+                    {page > 1 ? (
+                      <Link href={pageHref(page - 1)} rel="prev" className="px-5 py-2.5 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        Previous
+                      </Link>
+                    ) : <span />}
+                    <span className="text-sm text-gray-500">Page {page} of {totalPages}</span>
+                    {page < totalPages ? (
+                      <Link href={pageHref(page + 1)} rel="next" className="px-5 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium">
+                        Next
+                      </Link>
+                    ) : <span />}
+                  </nav>
+                )}
+              </>
             )}
           </div>
         </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatPrice } from "@/lib/data-types";
-import type { Product } from "@/lib/data-types";
+import type { ProductCardData } from "@/lib/data-types";
 import {
   ShoppingCart, Heart, Star, BookOpen, BookMarked, Scroll, Moon, Users, Gift, Feather, Pen,
 } from "lucide-react";
@@ -44,7 +44,7 @@ const badgeLabels: Record<string, string> = {
   sale: "Sale",
 };
 
-export default function ProductCard({ product }: { product: Product }) {
+export default function ProductCard({ product }: { product: ProductCardData }) {
   const addToCart = () => {
     try {
       const cart = JSON.parse(localStorage.getItem("cart") || "[]");

@@ -4,6 +4,9 @@ import { withBuildFallback } from "@/lib/data";
 
 const BASE_URL = "https://mydeenmarket.com";
 
+// The Docker image is built without a database, so generate this per request.
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [products, categories, collections] = await Promise.all([
     withBuildFallback(

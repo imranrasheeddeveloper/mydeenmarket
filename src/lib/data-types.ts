@@ -31,6 +31,13 @@ export interface Product {
   icon: string;
 }
 
+/** The fields a product card shows. Lists use this to keep pages small. */
+export type ProductCardData = Pick<
+  Product,
+  | "id" | "slug" | "name" | "author" | "vendor" | "price" | "compareAtPrice" | "rating" | "reviewCount"
+  | "category" | "categorySlug" | "badge" | "imageUrl" | "gradient" | "icon"
+>;
+
 export interface Category {
   name: string;
   slug: string;

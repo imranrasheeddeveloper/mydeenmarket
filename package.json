@@ -26,6 +26,8 @@
   },
   "dependencies": {
     "@auth/core": "^0.41.2",
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@tiptap/extension-placeholder": "^3.26.1",

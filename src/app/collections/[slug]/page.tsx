@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
-import { getCategoryBySlug, getProductsByCategory, getCategories, getAllCategorySlugs } from "@/lib/data";
+import { getCategoryBySlug, getProductCardsByCategory, getCategories, getAllCategorySlugs } from "@/lib/data";
 import {
   generatePageMetadata,
   generateBreadcrumbSchema,
@@ -40,7 +40,7 @@ export default async function CollectionPage({ params }: { params: Params }) {
   const { slug } = await params;
   const [category, categoryProducts, categories] = await Promise.all([
     getCategoryBySlug(slug),
-    getProductsByCategory(slug),
+    getProductCardsByCategory(slug),
     getCategories(),
   ]);
 

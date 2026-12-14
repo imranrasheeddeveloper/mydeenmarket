@@ -4,7 +4,7 @@
 
 import "server-only";
 import { prisma } from "./prisma";
-import type { Product, Category, Collection, ProductReview } from "./data-types";
+import type { Product, ProductCardData, Category, Collection, ProductReview } from "./data-types";
 
 // Re-export types and utilities for convenience
 export type { Product, Category, Collection, ProductReview } from "./data-types";
@@ -150,6 +150,50 @@ export async function getProducts(): Promise<Product[]> {
   return rows.map(mapProduct);
 }
 
+const cardSelect = {
+  id: true, slug: true, name: true, author: true, vendor: true, price: true, compareAtPrice: true,
+  rating: true, reviewCount: true, category: true, categorySlug: true, badge: true, imageUrl: true,
+  gradient: true, icon: true,
+} as const;
+
+const CARD_CACHE_MS = 60_000;
+let cardCache: { expires: number; rows: Promise<ProductCardData[]> } | null = null;
+
+/** All products with card fields only, cached for a minute to limit database traffic. */
+export async function getProductCards(): Promise<ProductCardData[]> {
+  if (!cardCache || cardCache.expires < Date.now()) {
+    const rows = prisma.product.findMany({ select: cardSelect, orderBy: { name: "asc" } });
+    const entry = { expires: Date.now() + CARD_CACHE_MS, rows };
+    cardCache = entry;
+    rows.catch(() => {
+      if (cardCache === entry) cardCache = null;
+    });
+  }
+  const { rows } = cardCache;
+  return withBuildFallback(() => rows, []);
+}
+
+export async function getProductCardsByCategory(categorySlug: string): Promise<ProductCardData[]> {
+  return prisma.product.findMany({
+    where: { categorySlug },
+    select: cardSelect,
+    orderBy: { name: "asc" },
+  });
+}
+
+/** First products by name, with descriptions, for homepage structured data. */
+export async function getItemListProducts(limit = 10) {
+  return withBuildFallback(
+    () =>
+      prisma.product.findMany({
+        select: { name: true, slug: true, price: true, description: true },
+        orderBy: { name: "asc" },
+        take: limit,
+      }),
+    []
+  );
+}
+
 export async function getProductBySlug(
   slug: string
 ): Promise<Product | null> {
@@ -204,18 +248,6 @@ export async function searchProducts(query: string): Promise<Product[]> {
       ],
     },
   });
-  return rows.map(mapProduct);
-}
-
-export async function getSearchableProducts(limit = 400): Promise<Product[]> {
-  const rows = await withBuildFallback(
-    () =>
-      prisma.product.findMany({
-        orderBy: { name: "asc" },
-        take: limit,
-      }),
-    []
-  );
   return rows.map(mapProduct);
 }
 

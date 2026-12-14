@@ -7,7 +7,7 @@ import ProductCard from "@/components/ProductCard";
 import ProductReviews from "@/components/ProductReviews";
 import {
   getProductBySlug,
-  getProductsByCategory,
+  getProductCardsByCategory,
   getProductReviews,
   formatPrice,
   getAllProductSlugs,
@@ -52,7 +52,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   }
 
   const [categoryProducts, productReviews] = await Promise.all([
-    getProductsByCategory(product.categorySlug),
+    getProductCardsByCategory(product.categorySlug),
     getProductReviews(product.id),
   ]);
   const related = categoryProducts

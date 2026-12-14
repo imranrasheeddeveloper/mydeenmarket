@@ -12,7 +12,7 @@ import { siteConfig } from "@/lib/data-types";
 
 const CartDrawer = dynamic(() => import("@/components/CartDrawer"));
 const WhatsAppButton = dynamic(() => import("@/components/WhatsAppButton"));
-import { getCategories, getSearchableProducts } from "@/lib/data";
+import { getCategories } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { generateOrganizationSchema, generateWebSiteSchema, generateSiteNavigationSchema } from "@/lib/seo";
 
@@ -144,6 +144,10 @@ export const viewport: Viewport = {
   ],
 };
 
+// Static pages are built without a database, so refresh them at runtime to pick
+// up the header categories, WhatsApp number and tracking settings.
+export const revalidate = 3600;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -151,11 +155,10 @@ export default async function RootLayout({
 }>) {
   const skipDbDuringBuild = process.env.SKIP_DB_DURING_BUILD === "1";
 
-  const [categories, searchableProducts, config] = skipDbDuringBuild
-    ? [[], [], null]
+  const [categories, config] = skipDbDuringBuild
+    ? [[], null]
     : await Promise.all([
         getCategories(),
-        getSearchableProducts(),
         prisma.siteConfig.findFirst({
           select: {
             whatsappNumber: true,
@@ -267,7 +270,7 @@ export default async function RootLayout({
             <a href="#main-content" className="skip-link">
               Skip to content
             </a>
-            <Header categories={categories} searchableProducts={searchableProducts} />
+            <Header categories={categories} />
             <main id="main-content" className="flex-1">
               {children}
             </main>

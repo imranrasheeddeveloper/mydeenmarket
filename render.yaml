@@ -3,7 +3,7 @@ services:
     name: mydeenmarket
     runtime: docker
     plan: free
-    region: singapore
+    region: ohio # same area as the Neon database (aws-us-east-2)
     branch: main
     dockerfilePath: ./Dockerfile
     healthCheckPath: /robots.txt
@@ -12,3 +12,5 @@ services:
         sync: false # paste the Neon connection string in the Render dashboard
       - key: NEXTAUTH_SECRET
         generateValue: true
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256 # the free plan has 512 MB in total

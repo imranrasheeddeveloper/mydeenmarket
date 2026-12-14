@@ -3,8 +3,9 @@ import type { Product } from "./data-types";
 
 export type SearchableProduct = Pick<
   Product,
-  "id" | "slug" | "name" | "author" | "category" | "categorySlug" | "vendor" | "description" | "features" | "nameUrdu" | "language" | "isbn" | "badge"
->;
+  "id" | "slug" | "name" | "author" | "category" | "categorySlug" | "vendor"
+> &
+  Partial<Pick<Product, "description" | "features">>;
 
 /**
  * Free Algolia-like search using Fuse.js

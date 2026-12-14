@@ -5,7 +5,7 @@ import ProductCard from "@/components/ProductCard";
 import AnimateOnScroll from "@/components/AnimateOnScroll";
 import StatsCounter from "@/components/StatsCounter";
 import NewsletterSignup from "@/components/NewsletterSignup";
-import { getProducts, getCategories, getCollections } from "@/lib/data";
+import { getProductCards, getItemListProducts, getCategories, getCollections } from "@/lib/data";
 import { generateBreadcrumbSchema, generateFAQSchema, generateItemListSchema } from "@/lib/seo";
 import {
   ArrowRight,
@@ -22,17 +22,12 @@ import type { LucideIcon } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [rawProducts, categories, collections] = await Promise.all([
-    getProducts(),
+  const [products, itemListProducts, categories, collections] = await Promise.all([
+    getProductCards(),
+    getItemListProducts(),
     getCategories(),
     getCollections(),
   ]);
-
-  const products = rawProducts.map((product) => ({
-    ...product,
-    description: product.description.slice(0, 180),
-    features: [],
-  }));
 
   const islamicCategory = categories.find((c) => c.slug === "islamic-products");
   const mainCategories = (
@@ -55,7 +50,7 @@ export default async function HomePage() {
   const mainCollections = collections.slice(0, 4);
 
   const breadcrumbSchema = generateBreadcrumbSchema([{ name: "Home", url: "/" }]);
-  const itemListSchema = generateItemListSchema(products.slice(0, 10));
+  const itemListSchema = generateItemListSchema(itemListProducts);
   const faqSchema = generateFAQSchema([
     {
       question: "Do you offer free shipping in Pakistan?",

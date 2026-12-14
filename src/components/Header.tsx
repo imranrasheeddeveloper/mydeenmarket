@@ -12,10 +12,8 @@ import type { SearchableProduct } from "@/lib/search-utils";
 
 export default function Header({
   categories = [],
-  searchableProducts = [],
 }: {
   categories?: Category[];
-  searchableProducts?: SearchableProduct[];
 }) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -30,6 +28,21 @@ export default function Header({
   const searchRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchableProducts, setSearchableProducts] = useState<SearchableProduct[]>([]);
+  const searchIndexRequested = useRef(false);
+
+  // Fetch the search list the first time someone uses search, not on every page load.
+  const loadSearchIndex = () => {
+    if (searchIndexRequested.current) return;
+    searchIndexRequested.current = true;
+    fetch("/api/search-index")
+      .then((res) => {
+        if (!res.ok) throw new Error(`Search index failed: ${res.status}`);
+        return res.json();
+      })
+      .then(setSearchableProducts)
+      .catch(() => { searchIndexRequested.current = false; });
+  };
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 10);
@@ -239,7 +252,7 @@ export default function Header({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={handleDesktopKeyDown}
-                  onFocus={() => setSearchOpen(true)}
+                  onFocus={() => { setSearchOpen(true); loadSearchIndex(); }}
                   autoComplete="off"
                 />
                 <button type="submit" className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-[#0f172a] hover:bg-[#1e293b] text-white rounded-full w-8 h-8 flex items-center justify-center transition-colors" aria-label="Search">
@@ -434,7 +447,7 @@ export default function Header({
               value={mobileSearchQuery}
               onChange={(e) => setMobileSearchQuery(e.target.value)}
               onKeyDown={handleMobileKeyDown}
-              onFocus={() => setMobileSearchOpen(true)}
+              onFocus={() => { setMobileSearchOpen(true); loadSearchIndex(); }}
               autoComplete="off"
             />
             <button type="submit" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 sm:right-3 w-10 h-10 sm:w-auto sm:h-auto flex items-center justify-center" aria-label="Search">
