@@ -8,57 +8,67 @@ import bcrypt from "bcryptjs";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { firstName, lastName, email, phone, address, city, state, zip, notes, items } = body;
+    const { firstName, lastName, email, phone, address, city, state, zip, notes, items: cartItems } = body;
 
     // Validate required fields
     if (!firstName || !lastName || !email || !phone || !address || !city || !state) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    if (!items || !Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(cartItems) || cartItems.length === 0) {
       return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
     }
 
-    if (items.some((item: { qty?: number }) => !item.qty || item.qty <= 0)) {
+    if (cartItems.some((item) => !Number.isInteger(item?.qty) || item.qty <= 0)) {
       return NextResponse.json({ error: "Invalid item quantity" }, { status: 400 });
     }
 
     const fullName = `${firstName} ${lastName}`;
     const shippingAddress = `${address}, ${city}, ${state}${zip ? ` ${zip}` : ""}\nPhone: ${phone}${notes ? `\nNotes: ${notes}` : ""}`;
 
-    // Calculate total
-    const subtotal = items.reduce((sum: number, item: { price: number; qty: number }) => sum + item.price * item.qty, 0);
-    const shipping = subtotal >= 5000 ? 0 : 200;
-    const total = subtotal + shipping;
-
     // Generate order number
     const orderNumber = `MDM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
-    // --- Validate product IDs exist ---
-    const productIds = items
-      .map((item: { id?: string }) => item.id)
-      .filter((id: string | undefined): id is string => !!id);
+    // --- Load products: names and prices always come from the database, never the browser ---
+    const products = await prisma.product.findMany({
+      where: { id: { in: cartItems.map((item) => String(item.id ?? "")) } },
+      select: { id: true, name: true, price: true, stockQty: true },
+    });
+    const productById = new Map(products.map((p) => [p.id, p]));
 
-    const existingProducts = productIds.length > 0
-      ? await prisma.product.findMany({
-          where: { id: { in: productIds } },
-          select: { id: true, name: true, stockQty: true },
-        })
-      : [];
-    const validProductIds = new Set(existingProducts.map((p) => p.id));
-    const productById = new Map(existingProducts.map((p) => [p.id, p]));
+    const items: Array<{ id: string; name: string; price: number; qty: number }> = [];
+    let priceChanged = false;
 
-    for (const item of items as Array<{ id?: string; name: string; qty: number }>) {
-      if (!item.id || !validProductIds.has(item.id)) continue;
-      const dbProduct = productById.get(item.id);
-      if (!dbProduct) continue;
-      if (dbProduct.stockQty < item.qty) {
+    for (const cartItem of cartItems) {
+      const product = productById.get(String(cartItem.id ?? ""));
+      if (!product) {
         return NextResponse.json(
-          { error: `Insufficient stock for ${dbProduct.name}. Available: ${dbProduct.stockQty}` },
+          { error: "An item in your cart is no longer available. Please remove it and try again." },
           { status: 409 }
         );
       }
+      if (product.stockQty < cartItem.qty) {
+        return NextResponse.json(
+          { error: `Insufficient stock for ${product.name}. Available: ${product.stockQty}` },
+          { status: 409 }
+        );
+      }
+      if (cartItem.price !== product.price) priceChanged = true;
+      items.push({ id: product.id, name: product.name, price: product.price, qty: cartItem.qty });
     }
+
+    // Don't charge a total the customer hasn't seen: send back current prices to review.
+    if (priceChanged) {
+      return NextResponse.json(
+        { error: "Some prices in your cart were out of date. We've updated them, please review the total and place your order again.", items },
+        { status: 409 }
+      );
+    }
+
+    // Calculate total
+    const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const shipping = subtotal >= 5000 ? 0 : 200;
+    const total = subtotal + shipping;
 
     // --- Auto-create User if not exists ---
     let user = await prisma.user.findUnique({ where: { email } });
@@ -94,8 +104,7 @@ export async function POST(req: NextRequest) {
 
     // --- Create Order with items ---
     const order = await prisma.$transaction(async (tx) => {
-      for (const item of items as Array<{ id?: string; qty: number }>) {
-        if (!item.id || !validProductIds.has(item.id)) continue;
+      for (const item of items) {
         const updated = await tx.product.updateMany({
           where: {
             id: item.id,
@@ -131,11 +140,11 @@ export async function POST(req: NextRequest) {
           paymentStatus: "unpaid",
           shippingAddress,
           items: {
-            create: items.map((item: { id: string; name: string; qty: number; price: number }) => ({
+            create: items.map((item) => ({
               name: item.name,
               qty: item.qty,
               price: item.price,
-              productId: item.id && validProductIds.has(item.id) ? item.id : undefined,
+              productId: item.id,
             })),
           },
         },
@@ -162,7 +171,7 @@ export async function POST(req: NextRequest) {
       customerEmail: email,
       total,
       shippingAddress,
-      items: items.map((item: { name: string; qty: number; price: number }) => ({
+      items: items.map((item) => ({
         name: item.name,
         qty: item.qty,
         price: item.price,
@@ -178,7 +187,7 @@ export async function POST(req: NextRequest) {
       phone,
       total,
       shippingAddress,
-      items: items.map((item: { name: string; qty: number; price: number }) => ({
+      items: items.map((item) => ({
         name: item.name,
         qty: item.qty,
         price: item.price,
@@ -193,7 +202,7 @@ export async function POST(req: NextRequest) {
       total,
       email,
       phone,
-      items: items.map((item: { id?: string; qty: number }) => ({
+      items: items.map((item) => ({
         id: item.id,
         qty: item.qty,
       })),

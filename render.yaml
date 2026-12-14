@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: mydeenmarket
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string in the Render dashboard
+      - key: NEXTAUTH_SECRET
+        generateValue: true

@@ -66,6 +66,11 @@ export default function CheckoutPage() {
       const data = await res.json();
 
       if (!res.ok) {
+        if (Array.isArray(data.items)) {
+          setItems(data.items);
+          localStorage.setItem("cart", JSON.stringify(data.items));
+          window.dispatchEvent(new Event("cart-updated"));
+        }
         setError(data.error || "Failed to place order");
         setLoading(false);
         return;
